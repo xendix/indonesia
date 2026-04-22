@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pembayaran</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+.card {
+    background: #fff;
+    padding: 30px;
+    border-radius: 15px;
+    width: 360px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+    text-align: center;
+}
+input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+.timer { color: #d9534f; font-weight: bold; margin: 10px 0; }
+.amount { font-size: 22px; font-weight: bold; color: #2d6cdf; }
+.btn {
+    margin-top: 15px;
+    padding: 12px;
+    width: 100%;
+    border: none;
+    border-radius: 8px;
+    background: #2d6cdf;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+}
+.rekening-box {
+    margin-top: 20px;
+    padding: 15px;
+    background: #f1f3f7;
+    border-radius: 10px;
+    display: none;
+    text-align: left;
+}
+.copy { font-size: 12px; color: #2d6cdf; cursor: pointer; }
+.success { margin-top: 15px; color: green; display: none; }
+.expired { color: red; margin-top: 10px; display: none; }
+
+.upload-box {
+    margin-top: 15px;
+}
+.preview {
+    margin-top: 10px;
+    max-width: 100%;
+    border-radius: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+    <h2>Pembayaran</h2>
+
+    <!-- EMAIL OPTIONAL -->
+    <input type="email" id="email" placeholder="Email kamu (optional)">
+
+    <p>Selesaikan sebelum waktu habis</p>
+
+    <div class="timer" id="timer">--:--</div>
+    <div class="amount" id="amount">Rp 0</div>
+
+    <button class="btn" onclick="showRekening()">Tampilkan Rekening</button>
+
+    <div class="rekening-box" id="rekeningBox">
+        <strong>Bank: CIMB Niaga ( Octo Pay )</strong><br>
+        <strong>Nama: Eby ...</strong><br>
+        <strong>No Rekening: <span id="rek">089687687992</span></strong><br>
+        <span class="copy" onclick="copyRek()">Salin Nomor</span>
+
+        <div class="upload-box">
+            <input type="file" id="upload" accept="image/*">
+            <img id="preview" class="preview" style="display:none;">
+        </div>
+
+        <button class="btn" onclick="confirmTransfer()">Saya sudah transfer</button>
+    </div>
+
+    <div class="success" id="successMsg">
+        ✅ Bukti pembayaran terkirim, menunggu verifikasi
+    </div>
+
+    <div class="expired" id="expiredMsg">
+        ❌ Waktu pembayaran habis
+    </div>
+</div>
+
+<script>
+// =======================
+// CONFIG
+// =======================
+let baseAmount = 700000;
+let duration = 180 * 60 * 1000; // 180 menit
+
+// =======================
+// INIT DATA
+// =======================
+let expiredTime = localStorage.getItem("expiredTime");
+let savedAmount = localStorage.getItem("amount");
+let savedProof = localStorage.getItem("paymentProof");
+
+if (!expiredTime || !savedAmount) {
+    let uniqueCode = Math.floor(Math.random() * 900) + 100;
+    let finalAmount = baseAmount + uniqueCode;
+
+    let now = new Date().getTime();
+    expiredTime = now + duration;
+
+    localStorage.setItem("expiredTime", expiredTime);
+    localStorage.setItem("amount", finalAmount);
+
+    // simpan email (optional)
+    let email = document.getElementById("email").value;
+    localStorage.setItem("email", email);
+}
+
+expiredTime = parseInt(localStorage.getItem("expiredTime"));
+let amount = parseInt(localStorage.getItem("amount"));
+
+document.getElementById("amount").innerText =
+    "Rp " + amount.toLocaleString("id-ID");
+
+// =======================
+// LOAD PREVIEW
+// =======================
+if (savedProof) {
+    let img = document.getElementById("preview");
+    img.src = savedProof;
+    img.style.display = "block";
+}
+
+// =======================
+// COUNTDOWN
+// =======================
+let timer = setInterval(function () {
+    let now = new Date().getTime();
+    let distance = expiredTime - now;
+
+    if (distance <= 0) {
+        clearInterval(timer);
+        document.getElementById("timer").innerText = "00:00";
+        document.getElementById("expiredMsg").style.display = "block";
+        document.getElementById("rekeningBox").style.display = "none";
+
+        localStorage.removeItem("expiredTime");
+        localStorage.removeItem("amount");
+        localStorage.removeItem("paymentProof");
+        return;
+    }
+
+    let minutes = Math.floor((distance % (1000*60*60)) / (1000*60));
+    let seconds = Math.floor((distance % (1000*60)) / 1000);
+
+    document.getElementById("timer").innerText =
+        minutes + ":" + (seconds < 10 ? "0"+seconds : seconds);
+
+}, 1000);
+
+// =======================
+function showRekening() {
+    document.getElementById("rekeningBox").style.display = "block";
+}
+
+function copyRek() {
+    let rek = document.getElementById("rek").innerText;
+    navigator.clipboard.writeText(rek);
+    alert("Disalin: " + rek);
+}
+
+// =======================
+// UPLOAD
+// =======================
+document.getElementById("upload").addEventListener("change", function(e){
+    let file = e.target.files[0];
+    if (!file) return;
+
+    let reader = new FileReader();
+    reader.onload = function(event){
+        let base64 = event.target.result;
+
+        document.getElementById("preview").src = base64;
+        document.getElementById("preview").style.display = "block";
+
+        localStorage.setItem("paymentProof", base64);
+    }
+    reader.readAsDataURL(file);
+});
+
+// =======================
+function confirmTransfer() {
+    let proof = localStorage.getItem("paymentProof");
+
+    if (!proof) {
+        alert("Upload bukti pembayaran dulu!");
+        return;
+    }
+
+    document.getElementById("successMsg").style.display = "block";
+}
+</script>
+
+</body>
+</html>
